@@ -19,6 +19,8 @@ const FILES = [
   path.join(REPO_ROOT, "libs/common/src/autofill/constants/index.ts"),
   path.join(REPO_ROOT, "apps/browser/src/manifest.json"),
   path.join(REPO_ROOT, "apps/browser/src/manifest.v3.json"),
+  path.join(REPO_ROOT, "libs/common/src/dirt/event-logs/services/event-collection.service.ts"),
+  path.join(REPO_ROOT, "libs/common/src/dirt/event-logs/services/event-upload.service.ts"),
 ];
 
 function origPath(filePath) {

@@ -32,6 +32,14 @@ const FILES = {
   fillAssist: path.join(REPO_ROOT, "libs/common/src/autofill/constants/index.ts"),
   manifest: path.join(REPO_ROOT, "apps/browser/src/manifest.json"),
   manifestV3: path.join(REPO_ROOT, "apps/browser/src/manifest.v3.json"),
+  eventCollection: path.join(
+    REPO_ROOT,
+    "libs/common/src/dirt/event-logs/services/event-collection.service.ts",
+  ),
+  eventUpload: path.join(
+    REPO_ROOT,
+    "libs/common/src/dirt/event-logs/services/event-upload.service.ts",
+  ),
 };
 
 function origPath(filePath) {
@@ -171,6 +179,46 @@ function injectManifest(content) {
   );
 }
 
+// Disables telemetry by short-circuiting event collection and upload. The anchor
+// is the full method signature plus the first body line so it stays unique.
+function injectNoTelemetry(content, methodName) {
+  const anchors = {
+    collectMany: `  async collectMany(
+    eventType: EventType,
+    ciphers: CipherView[],
+    uploadImmediately = false,
+  ): Promise<any> {
+    const userId = await firstValueFrom(getUserId(this.accountService.activeAccount$));`,
+    collect: `  async collect(
+    eventType: EventType,
+    cipherId: string = null,
+    uploadImmediately = false,
+    organizationId: string = null,
+  ): Promise<any> {
+    const userId = await firstValueFrom(getUserId(this.accountService.activeAccount$));`,
+    uploadEvents: `  async uploadEvents(userId?: UserId): Promise<void> {`,
+  };
+  const anchor = anchors[methodName];
+  if (anchor == null) {
+    throw new Error(`Unknown telemetry method: ${methodName}`);
+  }
+  return mustReplace(
+    content,
+    anchor,
+    anchor + "\n    return; // SELFHOST_NO_TELEMETRY",
+    `${methodName} telemetry anchor`,
+  );
+}
+
+function injectEventCollection(content) {
+  content = injectNoTelemetry(content, "collectMany");
+  return injectNoTelemetry(content, "collect");
+}
+
+function injectEventUpload(content) {
+  return injectNoTelemetry(content, "uploadEvents");
+}
+
 const patches = [
   [FILES.env, injectEnvironment],
   [FILES.welcome, injectWelcome],
@@ -179,6 +227,8 @@ const patches = [
   [FILES.fillAssist, injectFillAssist],
   [FILES.manifest, injectManifest],
   [FILES.manifestV3, injectManifest],
+  [FILES.eventCollection, injectEventCollection],
+  [FILES.eventUpload, injectEventUpload],
 ];
 
 for (const [filePath, transform] of patches) {
