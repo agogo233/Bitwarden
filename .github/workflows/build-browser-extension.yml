@@ -90,6 +90,8 @@ jobs:
 
       - name: Build Chrome extension (MV3)
         working-directory: apps/browser
+        env:
+          SELF_HOST_URL: ${{ github.event.inputs.selfHostUrl }}
         run: |
           if [ -n "${{ github.event.inputs.selfHostUrl }}" ]; then
             npm run inject:selfhost
@@ -100,7 +102,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: bitwarden-chrome-extension-mv3-${{ needs.setup.outputs.version }}
-          path: apps/browser/dist/dist-chrome.zip
+          path: apps/browser/dist/oss-dist-chrome.zip
           if-no-files-found: error
           retention-days: 30
 
@@ -127,6 +129,8 @@ jobs:
 
       - name: Build Edge extension (MV3)
         working-directory: apps/browser
+        env:
+          SELF_HOST_URL: ${{ github.event.inputs.selfHostUrl }}
         run: |
           if [ -n "${{ github.event.inputs.selfHostUrl }}" ]; then
             npm run inject:selfhost
@@ -137,7 +141,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: bitwarden-edge-extension-mv3-${{ needs.setup.outputs.version }}
-          path: apps/browser/dist/dist-edge.zip
+          path: apps/browser/dist/oss-dist-edge.zip
           if-no-files-found: error
           retention-days: 30
 
@@ -164,6 +168,8 @@ jobs:
 
       - name: Build Firefox extension (MV3)
         working-directory: apps/browser
+        env:
+          SELF_HOST_URL: ${{ github.event.inputs.selfHostUrl }}
         run: |
           if [ -n "${{ github.event.inputs.selfHostUrl }}" ]; then
             npm run inject:selfhost
@@ -174,7 +180,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: bitwarden-firefox-extension-mv3-${{ needs.setup.outputs.version }}
-          path: apps/browser/dist/dist-firefox.zip
+          path: apps/browser/dist/oss-dist-firefox.zip
           if-no-files-found: error
           retention-days: 30
 
@@ -201,6 +207,8 @@ jobs:
 
       - name: Build Opera extension (MV3)
         working-directory: apps/browser
+        env:
+          SELF_HOST_URL: ${{ github.event.inputs.selfHostUrl }}
         run: |
           if [ -n "${{ github.event.inputs.selfHostUrl }}" ]; then
             npm run inject:selfhost
@@ -211,7 +219,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: bitwarden-opera-extension-mv3-${{ needs.setup.outputs.version }}
-          path: apps/browser/dist/dist-opera.zip
+          path: apps/browser/dist/oss-dist-opera.zip
           if-no-files-found: error
           retention-days: 30
 
@@ -264,8 +272,8 @@ jobs:
         with:
           name: bitwarden-selfhost-all-browsers-mv3-${{ needs.setup.outputs.version }}
           path: |
-            apps/browser/dist/dist-chrome.zip
-            apps/browser/dist/dist-edge.zip
-            apps/browser/dist/dist-firefox.zip
+            apps/browser/dist/oss-dist-chrome.zip
+            apps/browser/dist/oss-dist-edge.zip
+            apps/browser/dist/oss-dist-firefox.zip
           if-no-files-found: error
           retention-days: 30

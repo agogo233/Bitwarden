@@ -130,30 +130,33 @@ function injectPhishing(content) {
 }
 
 function injectAudit(content) {
-  const startMarker =
-    "  protected async fetchLeakedPasswordCount(password: string): Promise<number> {";
-  const start = content.indexOf(startMarker);
-  if (start === -1) {
-    throw new Error("Could not find fetchLeakedPasswordCount");
+  const signatures = [
+    "  protected async fetchLeakedPasswordCount(password: string, addPadding: boolean): Promise<number> {",
+    "  protected async fetchLeakedPasswordCountStrict(\n    password: string,\n    addPadding: boolean,\n  ): Promise<number> {",
+  ];
+  for (const startMarker of signatures) {
+    const start = content.indexOf(startMarker);
+    if (start === -1) {
+      throw new Error(`Could not find ${startMarker.trim()}`);
+    }
+    const bodyStart = start + startMarker.length;
+    const end = content.indexOf("\n  }", bodyStart);
+    if (end === -1) {
+      throw new Error("Could not find audit method end");
+    }
+    const body = content.slice(bodyStart, end);
+    content =
+      content.slice(0, bodyStart) +
+      "\n    if (password.length < 0) {" +
+      body +
+      "\n    }\n    return 0; // SELFHOST_SKIP_HIBP" +
+      content.slice(end);
   }
-  const bodyStart = start + startMarker.length;
-  const end = content.indexOf("\n  }", bodyStart);
-  if (end === -1) {
-    throw new Error("Could not find fetchLeakedPasswordCount end");
-  }
-  const body = content.slice(bodyStart, end);
-  return (
-    content.slice(0, bodyStart) +
-    "\n    if (password.length < 0) {" +
-    body +
-    "\n    }\n    return 0; // SELFHOST_SKIP_HIBP" +
-    content.slice(end)
-  );
+  return content;
 }
 
 function injectFillAssist(content) {
-  const needle = `export const DEFAULT_FILL_ASSIST_RULES_URL =
-  "https://github.com/bitwarden/map-the-web/releases/latest/download";`;
+  const needle = `export const DEFAULT_FILL_ASSIST_RULES_URL = "https://fillassist.bitwarden.com";`;
   const replacement = `export const DEFAULT_FILL_ASSIST_RULES_URL =
   "${SELF_HOST_URL}/fill-assist-rules"; // SELFHOST_SKIP_MAP_THE_WEB`;
   return mustReplace(content, needle, replacement, "DEFAULT_FILL_ASSIST_RULES_URL");
