@@ -7,6 +7,7 @@
 - 构建时注入自托管服务器 URL 作为唯一默认 region
 - 构建产物去掉官方 US / EU / Gov 选项，避免 vault 流量切回 Bitwarden 云
 - 关闭欢迎页、钓鱼名单同步、HIBP 明文出网，以及默认 map-the-web 规则源
+- 钓鱼黑名单自动更新在源码层默认关闭（`apps/browser/src/dirt/phishing-detection/phishing-resources.ts` 中 `PHISHING_AUTO_UPDATE = false`，需更新时手动改为 `true`）
 - 用户仍可在扩展里改成其他自托管地址
 - 支持 GitHub Actions 工作流和本地构建两种方式
 
@@ -108,6 +109,8 @@ region 列表里只保留 Self-hosted，没有 US / EU / Gov。
 ### 修改内容
 
 `inject-selfhost-config.js` 在构建时改这些文件，构建前会备份到 `apps/browser/scripts/.selfhost-orig/`：
+
+> **注意**: `.selfhost-orig/` 是一次性快照（未被 git 跟踪）。修改过注入清单内的任何源码后（例如调整钓鱼更新逻辑、新增导入），必须先删除 `apps/browser/scripts/.selfhost-orig/` 再构建，否则会用旧快照内容覆盖当前源码。构建产生的 `.selfhost-orig/` 目录不要提交到仓库。
 
 1. `default-environment.service.ts`：`PRODUCTION_REGIONS` 只保留 SelfHosted，`DEFAULT_REGION = Region.SelfHosted`
 2. `browser-initial-install.service.ts`：去掉打开 `bitwarden.com/browser-start/` 的 `createNewTab`

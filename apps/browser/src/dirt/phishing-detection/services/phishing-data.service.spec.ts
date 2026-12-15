@@ -13,6 +13,13 @@ import { LogService } from "@bitwarden/logging";
 import { PhishingDataService } from "./phishing-data.service";
 import type { PhishingIndexedDbService } from "./phishing-indexeddb.service";
 
+// These tests exercise the sync (delta/legacy/full) paths, so enable auto-update;
+// the default-off guard is covered in phishing-data.service.default-off.spec.ts.
+jest.mock("../phishing-resources", () => ({
+  ...jest.requireActual("../phishing-resources"),
+  PHISHING_AUTO_UPDATE: true,
+}));
+
 describe("PhishingDataService", () => {
   let service: PhishingDataService;
   let apiService: MockProxy<ApiService>;

@@ -28,6 +28,7 @@ import { GlobalStateProvider, KeyDefinition, PHISHING_DETECTION_DISK } from "@bi
 import { devFlagEnabled, devFlagValue } from "../../../platform/flags";
 import { PhishingManifest } from "../phishing-manifest.types";
 import {
+  PHISHING_AUTO_UPDATE,
   PHISHING_CHECKSUM_URL,
   PHISHING_MANIFEST_URL,
   PHISHING_PATCH_BASE_URL,
@@ -134,10 +135,12 @@ export class PhishingDataService {
     this.taskSchedulerService.registerTaskHandler(ScheduledTaskNames.phishingDomainUpdate, () => {
       this._triggerUpdate$.next();
     });
-    this.taskSchedulerService.setInterval(
-      ScheduledTaskNames.phishingDomainUpdate,
-      this.UPDATE_INTERVAL_DURATION,
-    );
+    if (PHISHING_AUTO_UPDATE) {
+      this.taskSchedulerService.setInterval(
+        ScheduledTaskNames.phishingDomainUpdate,
+        this.UPDATE_INTERVAL_DURATION,
+      );
+    }
     this._backgroundUpdateTrigger$
       .pipe(
         exhaustMap((currentMeta) => {
@@ -402,6 +405,10 @@ export class PhishingDataService {
   private _backgroundUpdate(
     previous: PhishingDataMeta | null,
   ): Observable<PhishingDataMeta | null> {
+    if (!PHISHING_AUTO_UPDATE) {
+      return of(previous);
+    }
+
     return defer(() => {
       const startTime = Date.now();
       return from(this._performDeltaSync(previous)).pipe(
