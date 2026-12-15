@@ -1,8 +1,8 @@
 # Cloud build for the desktop app.
-# Manual (workflow_dispatch) only: on-demand compile, portable artifacts,
+# Manual (workflow_dispatch) only: on-demand compile, zip artifacts,
 # no signing, no registry, no secrets.
 
-name: Build Desktop (Win x64 Portable)
+name: Build Desktop (Win x64 Zip)
 
 on:
   workflow_dispatch:
@@ -44,7 +44,7 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
   build:
-    name: Build Desktop (Windows x64 Portable)
+    name: Build Desktop (Windows x64 Zip)
     runs-on: windows-2022
     needs:
       - setup
@@ -86,13 +86,13 @@ jobs:
       - name: Build application
         run: npm run build:oss
 
-      - name: Pack portable
-        run: npx electron-builder --win --x64 -p never --config.win.target=portable
+      - name: Pack zip
+        run: npx electron-builder --win --x64 -p never --config.win.target=zip
 
-      - name: Upload portable artifact
+      - name: Upload zip artifact
         uses: actions/upload-artifact@v4
         with:
-          name: bitwarden-desktop-portable-${{ needs.setup.outputs.version }}
-          path: apps/desktop/dist/Bitwarden-Portable-${{ needs.setup.outputs.version }}.exe
+          name: bitwarden-desktop-zip-${{ needs.setup.outputs.version }}
+          path: apps/desktop/dist/*.zip
           if-no-files-found: error
           retention-days: 30
