@@ -1,16 +1,11 @@
 # Self-hosted cloud build for the web vault.
-# Manual (workflow_dispatch) only: on-demand compile, artifacts are plain zip files,
-# no registry pushes, no signing, no secrets.
+# Manual (workflow_dispatch) only: on-demand compile, zip artifacts, rolling
+# GitHub release web-v<version>. No registry pushes, no signing, no secrets.
 
 name: Build Web (Self-Host)
 
 on:
   workflow_dispatch:
-    inputs:
-      version:
-        description: "Custom version suffix for artifact names (optional)"
-        required: false
-        type: string
 
 defaults:
   run:
@@ -18,6 +13,10 @@ defaults:
 
 permissions:
   contents: read
+
+concurrency:
+  group: web-release
+  cancel-in-progress: false
 
 jobs:
   setup:
@@ -42,18 +41,16 @@ jobs:
       - name: Get Version
         id: get-version
         run: |
-          if [ -n "${{ github.event.inputs.version }}" ]; then
-            echo "version=${{ github.event.inputs.version }}" >> "$GITHUB_OUTPUT"
-          else
-            VERSION=$(node -p "require('./apps/web/package.json').version")
-            echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          fi
+          VERSION=$(node -p "require('./apps/web/package.json').version")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
   build:
     name: Build Web (OSS Self-Host)
     runs-on: ubuntu-24.04
     needs:
       - setup
+    permissions:
+      contents: write
     steps:
       - name: Check out repo
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
@@ -64,7 +61,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: ${{ needs.setup.outputs.node_version }}
-          cache: "npm"
+          cache: npm
 
       - name: Install dependencies
         run: npm ci
@@ -84,3 +81,12 @@ jobs:
           path: apps/web/web-oss-selfhost-${{ needs.setup.outputs.version }}.zip
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish to GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="web-v${{ needs.setup.outputs.version }}"
+          gh release view "$TAG" >/dev/null 2>&1 || \
+            gh release create "$TAG" --title "Web vault self-host $TAG" --notes "Self-hosted web vault build (OSS)"
+          gh release upload "$TAG" "apps/web/web-oss-selfhost-${{ needs.setup.outputs.version }}.zip" --clobber
