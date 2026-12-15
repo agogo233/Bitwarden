@@ -1,0 +1,98 @@
+# Cloud build for the desktop app.
+# Manual (workflow_dispatch) only: on-demand compile, portable artifacts,
+# no signing, no registry, no secrets.
+
+name: Build Desktop (Win x64 Portable)
+
+on:
+  workflow_dispatch:
+
+defaults:
+  run:
+    shell: pwsh
+
+permissions:
+  contents: read
+
+jobs:
+  setup:
+    name: Setup
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        shell: bash
+    outputs:
+      node_version: ${{ steps.retrieve-node-version.outputs.node_version }}
+      version: ${{ steps.get-version.outputs.version }}
+    steps:
+      - name: Check out repo
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+
+      - name: Get Node Version
+        id: retrieve-node-version
+        run: |
+          NODE_NVMRC=$(cat .nvmrc)
+          NODE_VERSION=${NODE_NVMRC/v/''}
+          echo "node_version=$NODE_VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Get Version
+        id: get-version
+        run: |
+          VERSION=$(node -p "require('./apps/desktop/src/package.json').version")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build Desktop (Windows x64 Portable)
+    runs-on: windows-2022
+    needs:
+      - setup
+    defaults:
+      run:
+        working-directory: apps/desktop
+    env:
+      NODE_OPTIONS: --max_old_space_size=4096
+    steps:
+      - name: Check out repo
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ needs.setup.outputs.node_version }}
+          cache: "npm"
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@779680da715d629ac1d338a641029a2f4372abb5 # v2.8.2
+        with:
+          workspaces: |
+            apps/desktop/desktop_native -> target
+          cache-targets: "true"
+
+      - name: Install Rust target
+        run: rustup target add x86_64-pc-windows-msvc
+
+      - name: Install Node dependencies
+        working-directory: .
+        run: npm ci
+
+      - name: Build Native Module
+        working-directory: apps/desktop/desktop_native
+        run: node build.js --target=x86_64-pc-windows-msvc --release
+
+      - name: Build application
+        run: npm run build:oss
+
+      - name: Pack portable
+        run: npx electron-builder --win --x64 -p never --config.win.target=portable
+
+      - name: Upload portable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bitwarden-desktop-portable-${{ needs.setup.outputs.version }}
+          path: apps/desktop/dist/Bitwarden-Portable-${{ needs.setup.outputs.version }}.exe
+          if-no-files-found: error
+          retention-days: 30

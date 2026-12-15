@@ -1,0 +1,86 @@
+# Self-hosted cloud build for the web vault.
+# Manual (workflow_dispatch) only: on-demand compile, artifacts are plain zip files,
+# no registry pushes, no signing, no secrets.
+
+name: Build Web (Self-Host)
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Custom version suffix for artifact names (optional)"
+        required: false
+        type: string
+
+defaults:
+  run:
+    shell: bash
+
+permissions:
+  contents: read
+
+jobs:
+  setup:
+    name: Setup
+    runs-on: ubuntu-24.04
+    outputs:
+      node_version: ${{ steps.retrieve-node-version.outputs.node_version }}
+      version: ${{ steps.get-version.outputs.version }}
+    steps:
+      - name: Check out repo
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+
+      - name: Get Node Version
+        id: retrieve-node-version
+        run: |
+          NODE_NVMRC=$(cat .nvmrc)
+          NODE_VERSION=${NODE_NVMRC/v/''}
+          echo "node_version=$NODE_VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Get Version
+        id: get-version
+        run: |
+          if [ -n "${{ github.event.inputs.version }}" ]; then
+            echo "version=${{ github.event.inputs.version }}" >> "$GITHUB_OUTPUT"
+          else
+            VERSION=$(node -p "require('./apps/web/package.json').version")
+            echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    name: Build Web (OSS Self-Host)
+    runs-on: ubuntu-24.04
+    needs:
+      - setup
+    steps:
+      - name: Check out repo
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ needs.setup.outputs.node_version }}
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build web vault
+        working-directory: apps/web
+        run: npm run build:oss:selfhost:prod
+
+      - name: Zip build output
+        working-directory: apps/web
+        run: cd build && zip -rq "../web-oss-selfhost-${{ needs.setup.outputs.version }}.zip" .
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-oss-selfhost-${{ needs.setup.outputs.version }}
+          path: apps/web/web-oss-selfhost-${{ needs.setup.outputs.version }}.zip
+          if-no-files-found: error
+          retention-days: 30
